@@ -1,53 +1,48 @@
-# Token Usage Dashboard
+# Token Dashboard
 
-Standalone HTML token-usage dashboard for [Hermes Agent](https://github.com/nousresearch/hermes-agent) profile session databases. Aggregates token counts and estimated costs across all providers, models, profiles, and time periods — then renders a self-contained dark-themed HTML report.
+A personal token-usage dashboard that auto-detects every AI agent on your machine,
+prices consumption honestly, and renders it in a hand-built dark interface.
 
-## Quick Start
+## What it does
 
-```bash
-# Install
-pip install -e .
+- **Zero-config detection** — scans known agent session stores (10+ sources: Hermes
+  profiles, CLI agents, desktop apps) with no registration or setup.
+- **Honest pricing** — a resolution chain that never fabricates a number:
+  1. your overrides (`config/pricing.yaml`)
+  2. provider-reported actuals
+  3. OpenRouter list prices (fetched live, cached in `data/`)
+  4. public rate-card estimates (flagged)
+  5. genuinely unknown models → shown at $0 and flagged, never silently
+- **Consumption value, not an invoice** — every row shows what usage is worth at
+  list prices; billing tags (`plan` / `gateway`) say who absorbed it.
+- **Time granularity** — hour / day / week / month views over windows from 7d to
+  all-time (span derived from your actual data, not a default).
+- **Model normalization** — router slugs (`cmc/deepseek/deepseek-v4-flash`)
+  collapse to the real model name, so the same model aggregates into one row.
+- **Export** — full ledger as CSV.
 
-# Generate dashboard from default ./profiles directory
-python -m token_dashboard
-
-# Or point to a specific profiles directory
-python -m token_dashboard --profiles-dir /path/to/profiles --output dashboard.html
-```
-
-Open the generated `token-usage.html` in your browser.
-
-## What It Shows
-
-- **Subscription costs** — flat-rate line items (OpenAI Plus, Windsurf Pro, ZAI)
-- **Tokens by provider** — bar chart
-- **Daily token trend** — line chart
-- **Token distribution by model** — donut chart
-- **Per-profile breakdown** — table with input/output tokens, cost, session count
-
-## How It Works
-
-1. **Extract** — reads every `<profile>/state.db` SQLite database under the profiles directory
-2. **Normalize** — strips provider routing prefixes (`umans-`, `custom:`, `opencode-go/`) from model names; maps `custom:api.code.umans.ai` → `umans`
-3. **Aggregate** — groups by provider, model, day, and profile
-4. **Render** — generates a standalone HTML file with inline CSS and Chart.js from CDN
-
-No server, no database, no dependencies beyond Python 3.11+.
-
-## CLI Options
-
-```
---profiles-dir DIR    Directory containing <profile>/state.db (default: $HERMES_PROFILES_DIR or ./profiles)
---output PATH         Output HTML path (default: token-usage.html)
---month YYYY-MM       Filter to a specific month (default: current month)
---zai-cost FLOAT      ZAI subscription monthly cost in USD (default: 0)
-```
-
-## Testing
+## Run
 
 ```bash
-pip install -e ".[dev]"
-pytest
+python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt   # Windows
+# or: .venv/bin/pip install -r requirements.txt # macOS/Linux
+
+python aggregate.py      # rebuild data/normalized.json from detected sources
+python server.py         # dashboard at http://127.0.0.1:8377
+```
+
+`SCAN SOURCES` on the dashboard re-runs extraction and aggregation (~1 min).
+
+## Layout
+
+```
+aggregate.py         pricing resolution chain + analytics + CSV export
+fetch_prices.py      fetch OpenRouter catalog -> data/openrouter-prices.json
+server.py            FastAPI: dashboard, /api/data, /api/refresh, /export.csv
+web/index.html       the dashboard (hand-rolled SVG, no chart libraries)
+config/pricing.yaml  your rate overrides, subscription & gateway rules
+data/                generated artifacts (gitignored, regenerable)
 ```
 
 ## License

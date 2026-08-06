@@ -16,5 +16,7 @@ htmlcov/
 .tox/
 .mypy_cache/
 .ruff_cache/
-*.html
-!docs/**/*.html
+data/
+*.db
+*.lock
+.DS_Store

@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TokenBoard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ------------------------------------------------------------------ */
+/* TokenBoard — instrument aesthetic. Void canvas, one accent family. */
+/* ------------------------------------------------------------------ */
+:root {
+  --void: #07080a;
+  --panel: #0c0e12;
+  --panel-raised: #10131a;
+  --edge: #1a1e27;
+  --edge-bright: #262c3a;
+  --ink: #e8ebf1;
+  --ink-dim: #98a2b3;
+  --ink-faint: #576174;
+  --emerald: #2ee59d;
+  --emerald-dim: rgba(46,229,157,.12);
+  --amber: #e8b45a;
+  --amber-dim: rgba(232,180,90,.12);
+  --red: #f0616d;
+  --violet: #9d8cff;
+  --cyan: #4cc9e8;
+  --rose: #e88cb8;
+  --lime: #a3d977;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+::selection { background: rgba(46,229,157,.25); }
+html { scrollbar-color: var(--edge-bright) var(--void); }
+body {
+  background: var(--void); color: var(--ink);
+  font-family: var(--font-display);
+  padding: 28px 32px 64px;
+  min-height: 100vh;
+}
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* entrance — everything arrives once, gently */
+.reveal { opacity: 0; transform: translateY(6px); animation: arrive .45s var(--ease-out) forwards; }
+@keyframes arrive { to { opacity: 1; transform: translateY(0); } }
+
+/* ---------------- header ---------------- */
+header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+h1 {
+  font-size: 15px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 10px;
+}
+h1 .mark { width: 9px; height: 9px; border-radius: 2px; background: var(--emerald);
+  box-shadow: 0 0 12px rgba(46,229,157,.7); }
+.scanstamp { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); letter-spacing: .04em; }
+header .spacer { flex: 1; }
+.actions { display: flex; gap: 8px; align-items: center; }
+button, a.btn {
+  font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .03em;
+  color: var(--ink-dim); background: var(--panel);
+  border: 1px solid var(--edge); border-radius: 7px;
+  padding: 8px 14px; cursor: pointer; text-decoration: none;
+  transition: border-color .16s var(--ease-out), color .16s var(--ease-out), transform .12s var(--ease-out);
+}
+button:hover, a.btn:hover { border-color: var(--emerald); color: var(--ink); }
+button:active, a.btn:active { transform: scale(.97); }
+button:disabled { opacity: .45; cursor: wait; }
+button.primary { color: var(--emerald); border-color: rgba(46,229,157,.35); background: var(--emerald-dim); }
+button.primary:hover { border-color: var(--emerald); }
+#scan-status { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); }
+
+/* ---------------- hero ---------------- */
+.hero { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; margin-bottom: 30px; }
+.hero .main .label, .side-stat .label {
+  font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px;
+}
+.hero .main .value {
+  font-family: var(--font-mono); font-weight: 600;
+  font-size: clamp(40px, 6vw, 62px); line-height: 1; letter-spacing: -0.03em;
+}
+.hero .main .value .unit { font-size: .38em; color: var(--ink-faint); font-weight: 400; letter-spacing: .06em; margin-left: 6px; }
+.hero .sub { font-family: var(--font-mono); font-size: 12px; color: var(--ink-dim); margin-top: 8px; }
+.hero .sub b { color: var(--emerald); font-weight: 500; }
+.side-stats { display: flex; gap: 26px; margin-left: auto; flex-wrap: wrap; }
+.side-stat .value { font-family: var(--font-mono); font-size: 19px; font-weight: 500; letter-spacing: -0.01em; }
+.side-stat .value.em { color: var(--emerald); }
+.side-stat .note { font-size: 11px; color: var(--ink-faint); margin-top: 3px; }
+
+/* ---------------- panels ---------------- */
+.panel {
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 12px;
+  padding: 20px 22px; margin-bottom: 14px;
+}
+.panel-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.panel-head h2 {
+  font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.panel-head .hint { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); margin-left: auto; }
+
+/* ---------------- activity matrix ---------------- */
+.matrix-wrap { overflow-x: auto; padding-bottom: 4px; }
+.matrix { display: flex; gap: 3px; }
+.matrix .col { display: flex; flex-direction: column; gap: 3px; }
+.cell {
+  width: 13px; height: 13px; border-radius: 3px; background: var(--panel-raised);
+  transition: transform .12s var(--ease-out), box-shadow .12s var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .cell:hover { transform: scale(1.35); box-shadow: 0 0 0 1px var(--edge-bright), 0 0 10px rgba(46,229,157,.25); }
+}
+.matrix-legend { display: flex; align-items: center; gap: 6px; margin-top: 12px;
+  font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
+.matrix-legend .cell { cursor: default; }
+.matrix-legend .gap { width: 10px; }
+.matrix-legend .spacer { flex: 1; }
+
+/* ---------------- split rows ---------------- */
+.split { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; }
+.split2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 1000px) { .split, .split2 { grid-template-columns: 1fr; } }
+
+/* ---------------- stacked composition bar ---------------- */
+.comp-bar { display: flex; height: 34px; border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+.comp-bar .seg { position: relative; transition: filter .15s var(--ease-out); min-width: 2px; }
+@media (hover: hover) and (pointer: fine) { .comp-bar .seg:hover { filter: brightness(1.25); } }
+.comp-legend { display: flex; flex-direction: column; gap: 9px; }
+.comp-legend .row { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 12px; }
+.comp-legend .dot { width: 9px; height: 9px; border-radius: 2.5px; flex: none; }
+.comp-legend .name { color: var(--ink-dim); width: 110px; }
+.comp-legend .val { color: var(--ink); margin-left: auto; }
+.comp-legend .pct { color: var(--ink-faint); width: 64px; text-align: right; }
+
+/* ---------------- source ribbons ---------------- */
+.ribbons { display: flex; flex-direction: column; gap: 10px; }
+.ribbon { display: grid; grid-template-columns: 112px 1fr 84px; align-items: center; gap: 12px;
+  font-family: var(--font-mono); font-size: 12px; cursor: default; }
+.ribbon .name { color: var(--ink-dim); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ribbon .track { height: 14px; background: var(--panel-raised); border-radius: 4px; overflow: hidden; }
+.ribbon .fill { height: 100%; border-radius: 4px; width: 0; transition: width .7s var(--ease-drawer); }
+.ribbon .val { text-align: right; color: var(--ink); }
+.ribbon .pct { color: var(--ink-faint); font-size: 10.5px; }
+
+/* ---------------- top models ---------------- */
+.models { display: flex; flex-direction: column; gap: 8px; }
+.model-row { display: grid; grid-template-columns: 210px 1fr 78px; align-items: center; gap: 12px;
+  font-family: var(--font-mono); font-size: 12px; }
+.model-row .name { color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.model-row .track { height: 10px; background: transparent; }
+.model-row .fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, rgba(46,229,157,.28), var(--emerald));
+  width: 0; transition: width .8s var(--ease-drawer); }
+.model-row .val { text-align: right; color: var(--ink); }
+
+/* ---------------- analytics cards ---------------- */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.card { background: var(--panel-raised); border: 1px solid var(--edge); border-radius: 10px; padding: 15px 16px;
+  transition: border-color .16s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .card:hover { border-color: var(--edge-bright); } }
+.card .label { font-family: var(--font-mono); font-size: 10px; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 8px; }
+.card .value { font-family: var(--font-mono); font-size: 23px; font-weight: 600; letter-spacing: -0.02em; }
+.card .value .unit { font-size: .55em; color: var(--ink-faint); font-weight: 400; }
+.card .note { font-size: 11px; color: var(--ink-faint); margin-top: 6px; line-height: 1.45; }
+.card .value.em { color: var(--emerald); } .card .value.am { color: var(--amber); }
+.mini-meter { height: 5px; background: var(--edge); border-radius: 3px; margin-top: 9px; overflow: hidden; }
+.mini-meter .fill { height: 100%; background: var(--emerald); border-radius: 3px; width: 0; transition: width .8s var(--ease-drawer); }
+
+/* ---------------- plans ---------------- */
+.plans { display: flex; gap: 10px; flex-wrap: wrap; }
+.plan { background: var(--panel-raised); border: 1px solid var(--edge); border-radius: 8px;
+  padding: 9px 13px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-dim); }
+.plan b { color: var(--violet); font-weight: 500; }
+
+/* ---------------- granularity chart ---------------- */
+.gran-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: flex; border: 1px solid var(--edge); border-radius: 7px; overflow: hidden; }
+.seg button {
+  border: none; border-radius: 0; padding: 6px 13px; font-size: 10.5px; letter-spacing: .08em;
+  background: transparent; color: var(--ink-faint); text-transform: uppercase;
+  min-width: 44px; text-align: center; flex: none;
+}
+.seg button:hover { color: var(--ink-dim); border: none; }
+.seg button.on { background: var(--emerald-dim); color: var(--emerald); }
+.gran-hint { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); margin-left: 8px; }
+.chart-box { position: relative; margin-top: 6px; }
+.chart-box svg { display: block; width: 100%; }
+.axis-label { font-family: var(--font-mono); font-size: 9.5px; fill: var(--ink-faint); }
+.crosshair { stroke: var(--edge-bright); stroke-width: 1; stroke-dasharray: 3 3; }
+#chart-tip {
+  position: fixed; pointer-events: none; z-index: 50; opacity: 0;
+  background: var(--panel-raised); border: 1px solid var(--edge-bright); border-radius: 8px;
+  padding: 9px 12px; font-family: var(--font-mono); font-size: 11px; line-height: 1.55;
+  color: var(--ink-dim); box-shadow: 0 8px 28px rgba(0,0,0,.55);
+  transition: opacity .12s var(--ease-out); white-space: nowrap;
+}
+#chart-tip b { color: var(--ink); font-weight: 500; }
+#chart-tip .em { color: var(--emerald); }
+
+/* ---------------- ledger ---------------- */
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+select, input[type=text] {
+  font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-dim);
+  background: var(--panel-raised); border: 1px solid var(--edge); border-radius: 7px;
+  padding: 7px 11px; outline: none; transition: border-color .16s var(--ease-out);
+}
+select:focus, input[type=text]:focus { border-color: var(--emerald); color: var(--ink); }
+input[type=text] { width: 230px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 10px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--ink-faint); padding: 9px 12px; border-bottom: 1px solid var(--edge); cursor: pointer;
+  user-select: none; white-space: nowrap; transition: color .15s var(--ease-out); }
+th:hover { color: var(--ink-dim); }
+th.num, td.num { text-align: right; }
+td { padding: 8px 12px; border-bottom: 1px solid var(--edge); white-space: nowrap; color: var(--ink-dim); }
+td.model-cell { color: var(--ink); }
+tbody tr { transition: background .12s var(--ease-out); }
+tbody tr:hover { background: rgba(46,229,157,.035); }
+.tag { display: inline-block; font-size: 9.5px; letter-spacing: .08em; padding: 2.5px 8px; border-radius: 20px; font-weight: 500; }
+.tag.verified { background: var(--emerald-dim); color: var(--emerald); }
+.tag.actual { background: rgba(76,201,232,.12); color: var(--cyan); }
+.tag.sub { background: rgba(157,140,255,.13); color: var(--violet); }
+.tag.gateway { background: rgba(232,140,184,.12); color: var(--rose); }
+.tag.catalog { background: rgba(163,217,119,.12); color: var(--lime); }
+.tag.estimate { background: rgba(232,180,90,.12); color: var(--amber); }
+.tag.unpriced { background: rgba(240,97,109,.14); color: var(--red); }
+#row-count { font-family: var(--font-mono); font-size: 11px; color: var(--ink-faint); margin-left: auto; align-self: center; }
+
+/* ---------------- tooltip ---------------- */
+#tip {
+  position: fixed; pointer-events: none; z-index: 50; opacity: 0;
+  background: var(--panel-raised); border: 1px solid var(--edge-bright); border-radius: 8px;
+  padding: 9px 12px; font-family: var(--font-mono); font-size: 11px; line-height: 1.55;
+  color: var(--ink-dim); box-shadow: 0 8px 28px rgba(0,0,0,.55);
+  transition: opacity .12s var(--ease-out); max-width: 260px; white-space: nowrap;
+}
+#tip b { color: var(--ink); font-weight: 500; }
+#tip .em { color: var(--emerald); }
+
+/* ---------------- footer ---------------- */
+footer { margin-top: 30px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint);
+  letter-spacing: .03em; line-height: 1.7; }
+footer kbd { background: var(--panel-raised); border: 1px solid var(--edge); border-radius: 4px;
+  padding: 1px 6px; font-size: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { animation: none; opacity: 1; transform: none; }
+  .ribbon .fill, .model-row .fill, .mini-meter .fill { transition: none; }
+  * { transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="reveal">
+  <h1><span class="mark"></span>TokenBoard</h1>
+  <span class="scanstamp" id="scanstamp">—</span>
+  <span class="spacer"></span>
+  <div class="actions">
+    <span id="scan-status"></span>
+    <a class="btn" href="/export.csv" download>CSV</a>
+    <a class="btn" href="/export.json" download>JSON</a>
+    <button class="primary" id="scan-btn" onclick="rescan()">SCAN SOURCES</button>
+  </div>
+</header>
+
+<section class="hero reveal" style="animation-delay:40ms">
+  <div class="main">
+    <div class="label">Tokens consumed · all time</div>
+    <div class="value"><span id="kpi-tokens">0</span><span class="unit" id="kpi-tokens-unit"></span></div>
+    <div class="sub" id="kpi-sub"></div>
+  </div>
+  <div class="side-stats">
+    <div class="side-stat"><div class="label">Consumption value</div><div class="value em" id="kpi-cost">$0</div><div class="note" id="kpi-cost-note"></div></div>
+    <div class="side-stat"><div class="label">Sources</div><div class="value" id="kpi-sources">0</div><div class="note" id="kpi-sources-note"></div></div>
+    <div class="side-stat"><div class="label">Active days</div><div class="value" id="kpi-days">0</div><div class="note" id="kpi-days-note"></div></div>
+  </div>
+</section>
+
+<section class="panel reveal" style="animation-delay:110ms">
+  <div class="panel-head">
+    <h2>Consumption</h2>
+    <div class="gran-controls">
+      <div class="seg" id="gran-seg">
+        <button data-g="hour" onclick="setGran('hour')">hour</button>
+        <button data-g="day" class="on" onclick="setGran('day')">day</button>
+        <button data-g="week" onclick="setGran('week')">week</button>
+        <button data-g="month" onclick="setGran('month')">month</button>
+      </div>
+      <div class="seg" id="win-seg"><!-- window buttons built from data span --></div>
+      <span class="gran-hint" id="gran-hint"></span>
+    </div>
+  </div>
+  <div class="chart-box" id="chart-box"></div>
+</section>
+
+<section class="panel reveal" style="animation-delay:90ms">
+  <div class="panel-head"><h2>Activity</h2><span class="hint" id="matrix-hint"></span></div>
+  <div class="matrix-wrap"><div class="matrix" id="matrix"></div></div>
+  <div class="matrix-legend">
+    <span>less</span>
+    <div class="cell" style="background:var(--panel-raised)"></div>
+    <div class="cell" id="lg1"></div><div class="cell" id="lg2"></div><div class="cell" id="lg3"></div><div class="cell" id="lg4"></div><div class="cell" id="lg5"></div>
+    <span>more</span>
+    <span class="gap"></span><span class="spacer"></span><span id="matrix-range"></span>
+  </div>
+</section>
+
+<div class="split">
+  <section class="panel reveal" style="animation-delay:130ms">
+    <div class="panel-head"><h2>Token composition</h2><span class="hint">where the tokens actually went</span></div>
+    <div class="comp-bar" id="comp-bar"></div>
+    <div class="comp-legend" id="comp-legend"></div>
+  </section>
+  <section class="panel reveal" style="animation-delay:170ms">
+    <div class="panel-head"><h2>Sources</h2><span class="hint">share of all tokens</span></div>
+    <div class="ribbons" id="ribbons"></div>
+  </section>
+</div>
+
+<div class="split2">
+  <section class="panel reveal" style="animation-delay:210ms">
+    <div class="panel-head"><h2>Top models</h2><span class="hint">log scale</span></div>
+    <div class="models" id="models"></div>
+  </section>
+  <section class="panel reveal" style="animation-delay:250ms">
+    <div class="panel-head"><h2>Signals</h2><span class="hint">derived from your history</span></div>
+    <div class="cards" id="cards"></div>
+  </section>
+</div>
+
+<section class="panel reveal" style="animation-delay:290ms">
+  <div class="panel-head"><h2>Cost basis</h2><span class="hint">how each number was decided</span></div>
+  <div class="plans" id="plans"></div>
+  <div class="cards" style="margin-top:14px" id="basis-cards"></div>
+</section>
+
+<section class="panel reveal" style="animation-delay:330ms">
+  <div class="panel-head"><h2>Ledger</h2><span class="hint" id="row-count"></span></div>
+  <div class="filters">
+    <select id="f-client" onchange="renderTable()"><option value="">all sources</option></select>
+    <select id="f-basis" onchange="renderTable()">
+      <option value="">all cost bases</option>
+      <option value="verified">verified (config / actual / subscription)</option>
+      <option value="catalog">catalog-priced (OpenRouter rates)</option>
+      <option value="estimate">estimated (public rate cards)</option>
+      <option value="unpriced">unpriced — needs attention</option>
+    </select>
+    <input type="text" id="f-search" placeholder="filter model or provider…" oninput="renderTable()">
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th onclick="sortBy('client')">source</th>
+        <th onclick="sortBy('provider')">provider</th>
+        <th onclick="sortBy('model')">model</th>
+        <th class="num" onclick="sortBy('tokens')">tokens</th>
+        <th class="num" onclick="sortBy('input')">input</th>
+        <th class="num" onclick="sortBy('output')">output</th>
+        <th class="num" onclick="sortBy('cacheRead')">cache read</th>
+        <th class="num" onclick="sortBy('cost_corrected')">cost</th>
+        <th onclick="sortBy('cost_source')">basis</th>
+      </tr></thead>
+      <tbody id="ledger-body"></tbody>
+    </table>
+  </div>
+</section>
+
+<footer class="reveal" style="animation-delay:370ms">
+  Edit <kbd>config/pricing.yaml</kbd> to set rates for gateway models or override any price — then SCAN SOURCES to recompute from fresh agent logs.
+</footer>
+
+<div id="tip"></div>
+<div id="chart-tip"></div>
+
+<script>
+/* ================= TokenBoard front-end — no chart library, hand-rolled SVG/CSS ================= */
+let DATA = null, sortKey = 'tokens', sortDir = -1;
+const $ = id => document.getElementById(id);
+const SOURCE_COLORS = ['#2ee59d','#4cc9e8','#9d8cff','#e8b45a','#f0616d','#e88cb8','#a3d977','#7fd4c1','#c9a0f0','#e0d26a'];
+
+/* ---------- formatting ---------- */
+const fmtTok = n => n >= 1e12 ? (n/1e12).toFixed(2)+' T' : n >= 1e9 ? (n/1e9).toFixed(2)+' B' : n >= 1e6 ? (n/1e6).toFixed(1)+' M' : n >= 1e3 ? (n/1e3).toFixed(1)+' k' : String(n);
+const fmtNum = n => n.toLocaleString('en-US');
+const usd = n => '$' + n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const relDate = iso => { const d = new Date(iso), now = new Date(); const days = Math.round((now - d)/864e5);
+  if (days <= 0) return 'today'; if (days === 1) return 'yesterday'; return days + ' days ago'; };
+
+function countUp(el, target, fmt, dur = 850) {
+  const t0 = performance.now();
+  (function step(t) {
+    const p = Math.min((t - t0) / dur, 1);
+    const eased = 1 - Math.pow(1 - p, 3);           /* ease-out cubic */
+    el.textContent = fmt(target * eased);
+    if (p < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+/* ---------- tooltip ---------- */
+const tip = $('tip');
+function showTip(html, x, y) {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect();
+  tip.style.left = Math.min(x + 14, innerWidth - r.width - 12) + 'px';
+  tip.style.top = Math.min(y + 14, innerHeight - r.height - 12) + 'px';
+}
+function hideTip() { tip.style.opacity = 0; }
+
+/* ---------- consumption chart: hour / day / week / month, time-aware bars ---------- */
+let gran = 'day', winDays = 30, chartBuckets = [];
+const DUR = { hour: 3600e3, day: 864e5, week: 7 * 864e5, month: 30.44 * 864e5 };
+
+function setGran(g) {
+  gran = g;
+  document.querySelectorAll('#gran-seg button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
+  drawChart();
+}
+function setWin(w) {
+  winDays = w;
+  document.querySelectorAll('#win-seg button').forEach(b => b.classList.toggle('on', +b.dataset.w === w));
+  drawChart();
+}
+
+/* window options derived from the real data span — All always reaches the oldest record */
+function buildWindows() {
+  const first = DATA.daily[0]?.date;
+  const spanDays = first ? Math.round((Date.now() - new Date(first + 'T00:00:00')) / 864e5) : 0;
+  const labels = { 7: '7d', 30: '30d', 90: '90d', 180: '180d', 365: '1y' };
+  const opts = [7, 30, 90, 180, 365].filter(c => c <= spanDays);
+  opts.push(0);
+  if (!opts.includes(winDays) && winDays !== 0) winDays = opts.includes(30) ? 30 : opts[0];
+  $('win-seg').innerHTML = opts.map(w =>
+    `<button data-w="${w}" class="${w === winDays ? 'on' : ''}" onclick="setWin(${w})">${w === 0 ? 'ALL' : labels[w]}</button>`).join('');
+}
+
+function bucketSeries() {
+  /* returns [{t (ms epoch, bucket start), label, tokens, msgs}] for granularity + window */
+  if (gran === 'hour') {
+    let rows = DATA.hourly || [];
+    if (winDays > 0) rows = rows.slice(-(winDays * 24));
+    return rows.map(r => ({
+      t: new Date(r[0].replace(' ', 'T') + ':00').getTime(),
+      label: r[0], tokens: r[1], msgs: r[2],
+    }));
+  }
+  if (gran === 'day') {
+    let rows = DATA.daily;
+    if (winDays > 0) rows = rows.slice(-winDays);
+    return rows.map(d => ({
+      t: new Date(d.date + 'T00:00:00').getTime(),
+      label: d.date, tokens: d.tokens, msgs: d.messages,
+    }));
+  }
+  if (gran === 'week') {
+    let rows = DATA.daily;
+    if (winDays > 0) rows = rows.slice(-winDays);
+    const weeks = new Map();
+    for (const d of rows) {
+      const dt = new Date(d.date + 'T00:00:00');
+      const mon = new Date(dt); mon.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+      const key = mon.toISOString().slice(0, 10);
+      const w = weeks.get(key) || { t: mon.getTime(), label: key, tokens: 0, msgs: 0 };
+      w.tokens += d.tokens; w.msgs += d.messages;
+      weeks.set(key, w);
+    }
+    return [...weeks.values()];
+  }
+  /* month */
+  let rows = (DATA.monthly || []).map(m => ({
+    t: new Date(m.month + '-01T00:00:00').getTime(),
+    label: m.month,
+    tokens: m.input + m.output + (m.cacheRead || 0) + (m.cacheWrite || 0),
+    msgs: m.messageCount,
+  }));
+  if (winDays > 0) {
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - winDays);
+    rows = rows.filter(r => r.t >= cutoff.getTime());
+  }
+  return rows;
+}
+
+function fmtBucketLabel(t) {
+  const d = new Date(t);
+  if (gran === 'hour') {
+    return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+      + ' ' + String(d.getHours()).padStart(2, '0') + ':00';
+  }
+  if (gran === 'month') return d.toISOString().slice(0, 7);
+  return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function drawChart() {
+  chartBuckets = bucketSeries();
+  const box = $('chart-box');
+  const n = chartBuckets.length;
+  if (!n) { box.innerHTML = '<div class="scanstamp" style="padding:30px 0">no data for this window</div>'; $('gran-hint').textContent = '0 buckets'; return; }
+
+  /* time-anchored span: from the first bucket to the present, so gaps are real */
+  const dur = DUR[gran];
+  const t0 = chartBuckets[0].t;
+  const t1 = Date.now();
+  const span = Math.max(t1 - t0, dur);
+  $('gran-hint').textContent = n + ' ' + gran + ' buckets · since ' + new Date(t0).toLocaleDateString();
+
+  const W = Math.max(box.clientWidth, 600), H = 230;
+  const padL = 52, padR = 12, padT = 14, padB = 24;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const max = Math.max(...chartBuckets.map(b => b.tokens), 1);
+  const x = t => padL + ((t - t0) / span) * iw;
+  const y = v => padT + ih - (v / max) * ih;
+  /* bar width: one bucket duration, time-proportional, sane bounds */
+  const bw = Math.max(1.5, Math.min((dur / span) * iw - 1, 26));
+
+  /* y gridlines — 4 nice levels */
+  let grid = '', ylab = '';
+  for (let g = 1; g <= 4; g++) {
+    const v = (max * g) / 4, gy = y(v);
+    grid += `<line x1="${padL}" x2="${W - padR}" y1="${gy}" y2="${gy}" stroke="var(--edge)" stroke-width="1"/>`;
+    ylab += `<text class="axis-label" x="${padL - 8}" y="${gy + 3}" text-anchor="end">${fmtTok(v)}</text>`;
+  }
+
+  /* x labels — ~6 evenly spaced over the time span */
+  let xlab = '';
+  for (let i = 0; i < 6; i++) {
+    const t = t0 + (span * i) / 5;
+    xlab += `<text class="axis-label" x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === 5 ? 'end' : 'middle'}">${fmtBucketLabel(t)}</text>`;
+  }
+
+  /* always bars, at every granularity */
+  const marks = chartBuckets.map(b => {
+    const h = Math.max(((b.tokens / max) * ih), b.tokens > 0 ? 1 : 0);
+    return `<rect x="${(x(b.t)).toFixed(1)}" y="${(padT + ih - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="rgba(46,229,157,.6)" rx="1"/>`;
+  }).join('');
+
+  box.innerHTML = `
+    <svg width="${W}" height="${H}" id="gran-svg">
+      ${grid}${ylab}${xlab}${marks}
+      <line id="xhair" class="crosshair" y1="${padT}" y2="${padT + ih}" style="display:none"/>
+      <rect x="${padL}" y="${padT}" width="${iw}" height="${ih}" fill="transparent" id="xoverlay"/>
+    </svg>`;
+
+  const svg = $('gran-svg'), ct = $('chart-tip');
+  const ov = $('xoverlay');
+  ov.addEventListener('mousemove', e => {
+    const r = svg.getBoundingClientRect();
+    const t = t0 + ((e.clientX - r.left - padL) / iw) * span;
+    /* nearest bucket by time */
+    let best = 0, bd = Infinity;
+    chartBuckets.forEach((b, i) => { const d = Math.abs(b.t + dur / 2 - t); if (d < bd) { bd = d; best = i; } });
+    const b = chartBuckets[best];
+    const xh = $('xhair'); const bx = x(b.t) + bw / 2;
+    xh.setAttribute('x1', bx); xh.setAttribute('x2', bx); xh.style.display = '';
+    ct.innerHTML = `<b>${b.label}</b><br><span class="em">${fmtTok(b.tokens)}</span> tokens · ${fmtNum(b.msgs)} msgs`;
+    ct.style.opacity = 1;
+    const cr = ct.getBoundingClientRect();
+    ct.style.left = Math.min(e.clientX + 14, innerWidth - cr.width - 12) + 'px';
+    ct.style.top = Math.min(e.clientY + 14, innerHeight - cr.height - 12) + 'px';
+  });
+  ov.addEventListener('mouseleave', () => {
+    $('xhair').style.display = 'none'; ct.style.opacity = 0;
+  });
+}
+
+/* ---------- load ---------- */
+async function load() {
+  try {
+    const r = await fetch('/api/data');
+    if (!r.ok) { $('scan-status').textContent = 'no data yet — run SCAN SOURCES'; return; }
+    DATA = await r.json();
+    render();
+  } catch (e) { $('scan-status').textContent = 'load failed: ' + e; }
+}
+
+function render() {
+  const s = DATA.summary, a = s.analytics;
+
+  $('scanstamp').textContent = 'last scan · ' + relDate(s.generated_at);
+
+  /* hero */
+  countUp($('kpi-tokens'), s.total_tokens / 1e9, v => v.toFixed(2));
+  $('kpi-tokens-unit').textContent = 'B tokens';
+  $('kpi-sub').innerHTML = `${fmtNum(s.totals.messages)} messages across <b>${s.sources_detected} sources</b> · ${a.active_days} active days`;
+  countUp($('kpi-cost'), s.cost_corrected_usd, v => usd(v));
+  $('kpi-cost-note').textContent = 'list prices · ' + usd(a.absorbed_value_usd) + ' absorbed by plans';
+  $('kpi-sources').textContent = s.sources_detected;
+  $('kpi-sources-note').textContent = Object.keys(s.clients).slice(0,4).join(' · ');
+  countUp($('kpi-days'), a.active_days, v => Math.round(v));
+  $('kpi-days-note').textContent = a.active_day_streak + '-day streak';
+
+  renderMatrix();
+  buildWindows();
+  drawChart();
+  renderComposition(s);
+  renderRibbons();
+  renderModels();
+  renderCards(s, a);
+  renderBasis(s);
+  $('f-client').innerHTML = '<option value="">all sources</option>' +
+    Object.keys(s.clients).sort().map(c => `<option value="${c}">${c}</option>`).join('');
+  renderTable();
+  requestAnimationFrame(() => setTimeout(animateBars, 60));
+}
+
+/* ---------- activity matrix (52w × 7d, hand-rolled) ---------- */
+function renderMatrix() {
+  const days = DATA.daily;
+  const max = Math.max(...days.map(d => d.tokens), 1);
+  const lvl = v => v === 0 ? 0 : 1 + Math.floor(Math.min(Math.sqrt(v / max), 0.999) * 5);
+  const colors = ['var(--panel-raised)', 'rgba(46,229,157,.16)', 'rgba(46,229,157,.34)', 'rgba(46,229,157,.55)', 'rgba(46,229,157,.78)', 'var(--emerald)'];
+  for (let i = 1; i <= 5; i++) $('lg'+i).style.background = colors[i];
+
+  /* pad to full weeks, Monday-first */
+  const first = new Date(days[0].date + 'T00:00:00');
+  const pad = (first.getDay() + 6) % 7;
+  const cells = new Array(pad).fill(null).concat(days);
+
+  const wrap = $('matrix');
+  wrap.innerHTML = '';
+  for (let w = 0; w * 7 < cells.length; w++) {
+    const col = document.createElement('div'); col.className = 'col';
+    for (let d = 0; d < 7; d++) {
+      const day = cells[w * 7 + d];
+      const c = document.createElement('div');
+      c.className = 'cell';
+      if (day) {
+        c.style.background = colors[lvl(day.tokens)];
+        c.addEventListener('mousemove', e => showTip(
+          `<b>${day.date}</b><br><span class="em">${fmtTok(day.tokens)}</span> tokens · ${fmtNum(day.messages)} msgs`, e.clientX, e.clientY));
+        c.addEventListener('mouseleave', hideTip);
+      } else c.style.visibility = 'hidden';
+      col.appendChild(c);
+    }
+    wrap.appendChild(col);
+  }
+  $('matrix-range').textContent = days[0].date + ' → ' + days[days.length-1].date;
+  $('matrix-hint').textContent = 'hover a day';
+}
+
+/* ---------- composition ---------- */
+function renderComposition(s) {
+  const t = s.totals;
+  const parts = [
+    { name: 'cache read', v: t.cacheRead, color: 'var(--emerald)' },
+    { name: 'input', v: t.input, color: 'var(--cyan)' },
+    { name: 'cache write', v: t.cacheWrite, color: 'var(--violet)' },
+    { name: 'output', v: t.output, color: 'var(--amber)' },
+    { name: 'reasoning', v: t.reasoning, color: 'var(--rose)' },
+  ];
+  const total = parts.reduce((s, p) => s + p.v, 0) || 1;
+  $('comp-bar').innerHTML = parts.filter(p => p.v > 0).map(p =>
+    `<div class="seg" style="flex:${p.v};background:${p.color}" data-name="${p.name}" data-v="${p.v}"></div>`).join('');
+  $('comp-legend').innerHTML = parts.map(p =>
+    `<div class="row"><div class="dot" style="background:${p.color}"></div>
+     <span class="name">${p.name}</span>
+     <span class="pct">${(100*p.v/total).toFixed(1)}%</span>
+     <span class="val">${fmtTok(p.v)}</span></div>`).join('');
+  document.querySelectorAll('#comp-bar .seg').forEach(seg => {
+    seg.addEventListener('mousemove', e => showTip(
+      `<b>${seg.dataset.name}</b><br><span class="em">${fmtTok(+seg.dataset.v)}</span> tokens`, e.clientX, e.clientY));
+    seg.addEventListener('mouseleave', hideTip);
+  });
+}
+
+/* ---------- source ribbons ---------- */
+function renderRibbons() {
+  const byClient = {};
+  DATA.entries.forEach(e => byClient[e.client] = (byClient[e.client]||0) + e.tokens);
+  const total = Object.values(byClient).reduce((a,b) => a+b, 0) || 1;
+  const sorted = Object.entries(byClient).sort((a,b) => b[1]-a[1]);
+  const max = sorted[0][1];
+  $('ribbons').innerHTML = sorted.map(([c, v], i) =>
+    `<div class="ribbon" data-c="${c}" data-v="${v}">
+       <span class="name">${c}</span>
+       <div class="track"><div class="fill" data-w="${(100*v/max).toFixed(2)}" style="background:${SOURCE_COLORS[i % SOURCE_COLORS.length]}"></div></div>
+       <span class="val">${fmtTok(v)}<br><span class="pct">${(100*v/total).toFixed(1)}%</span></span>
+     </div>`).join('');
+}
+
+/* ---------- top models ---------- */
+function renderModels() {
+  const byModel = {};
+  DATA.entries.forEach(e => { const k = e.model.replace(/^umans-/, ''); byModel[k] = (byModel[k]||0) + e.tokens; });
+  const top = Object.entries(byModel).sort((a,b) => b[1]-a[1]).slice(0, 9);
+  const lgMax = Math.log10(top[0][1]);
+  $('models').innerHTML = top.map(([m, v]) =>
+    `<div class="model-row">
+       <span class="name" title="${m}">${m}</span>
+       <div class="track"><div class="fill" data-w="${(100*Math.log10(v)/lgMax).toFixed(1)}"></div></div>
+       <span class="val">${fmtTok(v)}</span>
+     </div>`).join('');
+}
+
+/* ---------- signals ---------- */
+function renderCards(s, a) {
+  const tm = a.time_metrics || {};
+  const hrs = tm.totalActiveTimeMs ? (tm.totalActiveTimeMs/3.6e6) : 0;
+  const cards = [
+    { label: 'Cache hit rate', value: (100*a.cache_hit_rate).toFixed(1), unit: '%', cls: 'em', meter: a.cache_hit_rate,
+      note: 'prompt prefix reuse — the higher, the cheaper your reruns' },
+    { label: 'Burn pace · 7d vs 30d', value: '×' + (a.burn_ratio ?? 0).toFixed(2), cls: a.burn_ratio >= 1 ? 'am' : '',
+      note: fmtTok(a.burn_tokens_per_day_7d) + ' tokens/day recently vs ' + fmtTok(a.burn_tokens_per_day_30d) + ' baseline' },
+    { label: 'Concentration', value: (100*a.top3_models_share).toFixed(0), unit: '% top-3', cls: 'am', meter: a.top3_models_share,
+      note: a.top3_models.map(m => m.model.replace(/^umans-/,'')).join(' · ') },
+    { label: 'Peak day', value: fmtTok(a.peak_day ? a.peak_day.tokens : 0),
+      note: a.peak_day ? a.peak_day.date : '—' },
+    { label: 'Agent time', value: hrs.toFixed(0), unit: ' h',
+      note: fmtNum(tm.sessionCount ?? 0) + ' sessions · max ' + (tm.maxConcurrentSessions ?? 0) + ' concurrent' },
+    { label: 'Streak', value: a.active_day_streak, unit: ' days', cls: 'em',
+      note: 'consecutive days with recorded usage' },
+  ];
+  $('cards').innerHTML = cards.map(c =>
+    `<div class="card"><div class="label">${c.label}</div>
+     <div class="value ${c.cls||''}">${c.value}${c.unit ? '<span class="unit"> '+c.unit+'</span>' : ''}</div>
+     ${c.meter ? `<div class="mini-meter"><div class="fill" data-w="${(100*c.meter).toFixed(1)}"></div></div>` : ''}
+     <div class="note">${c.note}</div></div>`).join('');
+}
+
+/* ---------- cost basis ---------- */
+function renderBasis(s) {
+  const plans = Object.entries(s.subscription_plans || {});
+  $('plans').innerHTML = plans.length
+    ? plans.map(([p, v]) => `<div class="plan"><b>${p}</b> — ${v.plan}${v.monthly_fee_usd ? ' · $'+v.monthly_fee_usd+'/mo' : ''}</div>`).join('')
+    : '<div class="plan">no subscription plans configured</div>';
+  const c = s.confidence, total = c.high + c.medium + c.low;
+  const bySrc = {};
+  DATA.entries.forEach(e => bySrc[e.cost_source] = (bySrc[e.cost_source]||0) + 1);
+  $('basis-cards').innerHTML = [
+    { label: 'Verified rows', value: c.high, note: 'your config, provider-reported actuals, or subscriptions', cls: 'em' },
+    { label: 'Catalog-priced', value: bySrc['openrouter-catalog'] || 0, note: 'computed from live OpenRouter rate cards', cls: '' },
+    { label: 'Estimated', value: bySrc['extractor-estimate'] || 0, note: 'public rate cards — flagged, never silent', cls: 'am' },
+    { label: 'Unpriced', value: bySrc['unpriced'] || 0, note: 'no known rate at all — add an override in pricing.yaml', cls: '' },
+    { label: 'Verified share', value: (100*c.high/total).toFixed(0) + '%', meter: c.high/total, note: 'of ledger rows priced with certainty' },
+  ].map(x => `<div class="card"><div class="label">${x.label}</div><div class="value ${x.cls||''}">${x.value}</div>
+    ${x.meter ? `<div class="mini-meter"><div class="fill" data-w="${(100*x.meter).toFixed(1)}"></div></div>` : ''}
+    <div class="note">${x.note}</div></div>`).join('');
+}
+
+/* ---------- ledger ---------- */
+const BASIS_TAG = {
+  'config-override': ['verified', 'verified'],
+  'hermes-actual': ['actual', 'actual'],
+  'subscription-included': ['sub', 'included'],
+  'gateway-unmetered': ['gateway', 'gateway'],
+  'openrouter-catalog': ['catalog', 'catalog'],
+  'extractor-estimate': ['estimate', 'estimated'],
+  'unpriced': ['unpriced', 'unpriced'],
+};
+function basisTag(e) {
+  const [cls, txt] = BASIS_TAG[e.cost_source] || ['unpriced', e.cost_source];
+  let html = `<span class="tag ${cls}">${txt}</span>`;
+  if (e.billing === 'subscription-included') html += ' <span class="tag sub">plan</span>';
+  if (e.billing === 'gateway-unmetered') html += ' <span class="tag gateway">gateway</span>';
+  return html;
+}
+function sortBy(k) { if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = -1; } renderTable(); }
+function basisGroup(e) {
+  if (e.cost_source === 'openrouter-catalog') return 'catalog';
+  if (e.cost_source === 'extractor-estimate') return 'estimate';
+  if (e.cost_source === 'unpriced') return 'unpriced';
+  return 'verified';
+}
+function renderTable() {
+  const fc = $('f-client').value, fb = $('f-basis').value, q = $('f-search').value.toLowerCase();
+  let rows = DATA.entries.filter(e =>
+    (!fc || e.client === fc) && (!fb || basisGroup(e) === fb) &&
+    (!q || e.model.toLowerCase().includes(q) || e.provider.toLowerCase().includes(q)));
+  rows.sort((a,b) => ((a[sortKey] > b[sortKey]) ? 1 : -1) * -sortDir);
+  $('row-count').textContent = rows.length + ' of ' + DATA.entries.length + ' rows';
+  $('ledger-body').innerHTML = rows.map(e => `<tr>
+    <td>${e.client}</td><td>${e.provider}</td><td class="model-cell">${e.model}</td>
+    <td class="num">${fmtNum(e.tokens)}</td><td class="num">${fmtNum(e.input)}</td>
+    <td class="num">${fmtNum(e.output)}</td><td class="num">${fmtNum(e.cacheRead)}</td>
+    <td class="num">${usd(e.cost_corrected)}</td><td>${basisTag(e)}</td>
+  </tr>`).join('');
+}
+
+/* ---------- bar animation ---------- */
+function animateBars() {
+  document.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w + '%');
+}
+
+/* ---------- rescan ---------- */
+async function rescan() {
+  const btn = $('scan-btn'), st = $('scan-status');
+  btn.disabled = true;
+  const msgs = ['scanning agent logs…', 'reading billing metadata…', 'recomputing pricing…'];
+  let i = 0; st.textContent = msgs[0];
+  const iv = setInterval(() => { i = (i+1) % msgs.length; st.textContent = msgs[i]; }, 2500);
+  try {
+    const r = await fetch('/api/refresh', { method: 'POST' });
+    const j = await r.json();
+    clearInterval(iv);
+    if (j.ok) { st.textContent = 'scan complete'; setTimeout(() => location.reload(), 400); }
+    else { st.textContent = 'scan failed — check server'; btn.disabled = false; }
+  } catch (e) { clearInterval(iv); st.textContent = 'scan failed: ' + e; btn.disabled = false; }
+}
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+# =============================================================================
+# TokenBoard pricing & billing configuration
+# Edit this file to control how costs are calculated. The aggregator reads it
+# on every run — no restart needed after editing.
+#
+# Resolution order for each usage entry:
+#   1. overrides (exact model or provider/model match)  -> YOUR numbers win
+#   2. Hermes actual_cost_usd (provider+model join)     -> provider-reported
+#   3. billing mode: subscription/flat_plan             -> $0 marginal
+#   4. fallback: public rate-card estimate               -> flagged low confidence
+# =============================================================================
+
+# Providers that are flat subscriptions: usage inside them costs $0 marginal.
+# Put the monthly fee in so the dashboard can show "what this subscription buys".
+subscription_providers:
+  openai-codex:
+    plan: "OpenAI ChatGPT/Codex plan"
+    monthly_fee_usd: 20.0
+  zai:
+    plan: "Z.AI GLM Coding Plan"
+    monthly_fee_usd: 15.0
+  alibaba-coding-plan:
+    plan: "Alibaba Coding Plan"
+    monthly_fee_usd: 0.0
+  openai:
+    # Codex CLI sessions on this machine run under the OpenAI plan.
+    plan: "OpenAI plan (via Codex CLI)"
+    monthly_fee_usd: 20.0
+
+# Gateway/router providers: tokens flow through them, real rates are yours to set.
+# Set rates to 0 + note when the provider is unmetered/flat for you.
+gateway_providers:
+  "custom:umans":
+    note: "umans gateway — currently unmetered (Hermes reports actual cost 0)"
+    default_rate_per_mtok: { input: 0, output: 0, cache_read: 0 }
+  "custom:9router":
+    note: "9Router — set your real per-Mtok rates here"
+    default_rate_per_mtok: { input: 0, output: 0, cache_read: 0 }
+  "custom":
+    note: "generic custom gateway"
+    default_rate_per_mtok: { input: 0, output: 0, cache_read: 0 }
+
+# Exact overrides — highest priority. Match by model name (any provider)
+# or by "provider/model". Rates are USD per 1M tokens.
+# NOTE: the dashboard shows LIST VALUE of consumption; who paid is shown as a
+# separate billing tag (subscription / gateway). Only add overrides when you
+# want to REPLACE the list price with your own number.
+overrides:
+  # Example of a real metered override — uncomment and edit:
+  # - model: "deepseek-v4-flash"
+  #   rates_per_mtok: { input: 0.28, output: 0.42, cache_read: 0.028 }
