@@ -39,6 +39,9 @@ gateway_providers:
   "custom":
     note: "generic custom gateway"
     default_rate_per_mtok: { input: 0, output: 0, cache_read: 0 }
+  "moa":
+    note: "MOA (Mixture of Agents) orchestrator"
+    default_rate_per_mtok: { input: 0, output: 0, cache_read: 0 }
 
 # Exact overrides — highest priority. Match by model name (any provider)
 # or by "provider/model". Rates are USD per 1M tokens.

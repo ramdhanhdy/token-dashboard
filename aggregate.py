@@ -281,6 +281,11 @@ def resolve_price(
         return cost, "openrouter-catalog", "medium", billing
     # 4. extractor estimate (public rate cards) — better than silence
     if cost_estimate > 0:
+        # Sanitize upstream scaling bug where Hermes/extractor logged tokens * rate without / 1e6.
+        # Any rate exceeding $100 per 1M tokens ($0.0001/token) is a 10^6 scaling artifact.
+        implied_rate = (cost_estimate / max(tokens, 1)) * 1e6
+        if implied_rate > 100.0:
+            cost_estimate = cost_estimate / 1e6
         return cost_estimate, "extractor-estimate", "low", billing
     # 5. truly unknown — $0 but flagged, never silently
     return 0.0, "unpriced", "low", billing
@@ -388,16 +393,19 @@ def aggregate() -> dict:
         row["cost_estimate"] = round(row["cost_estimate"], 6)
     entries.sort(key=lambda x: -x["tokens"])
 
-    # daily trend from graph contributions
-    daily = [
-        {
+    # daily trend from graph contributions (with 10^6 scaling sanity check)
+    daily = []
+    for c in graph_doc["contributions"]:
+        tokens_d = c["totals"]["tokens"]
+        cost_d = c["totals"]["cost"]
+        if tokens_d > 0 and (cost_d / tokens_d) * 1e6 > 100.0:
+            cost_d = cost_d / 1e6
+        daily.append({
             "date": c["date"],
-            "tokens": c["totals"]["tokens"],
-            "cost": c["totals"]["cost"],
+            "tokens": tokens_d,
+            "cost": round(cost_d, 4),
             "messages": c["totals"]["messages"],
-        }
-        for c in graph_doc["contributions"]
-    ]
+        })
 
     # monthly rollup
     monthly = monthly_doc["entries"]

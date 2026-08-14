@@ -103,16 +103,23 @@ button.primary:hover { border-color: var(--emerald); }
 }
 .panel-head .hint { font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint); margin-left: auto; }
 
-/* ---------------- activity matrix ---------------- */
-.matrix-wrap { overflow-x: auto; padding-bottom: 4px; }
+/* ---------------- activity matrix & cadence ---------------- */
+.split-activity { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+@media (max-width: 1100px) { .split-activity { grid-template-columns: 1fr; } }
+.matrix-wrap { overflow-x: auto; padding-bottom: 6px; }
+.matrix-container { display: inline-flex; flex-direction: column; min-width: 100%; }
+.matrix-months { position: relative; height: 16px; margin-left: 28px; margin-bottom: 4px; }
+.matrix-month-label { position: absolute; font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-faint); letter-spacing: .02em; user-select: none; }
+.matrix-body { display: flex; gap: 4px; align-items: flex-start; }
+.matrix-weekdays { display: flex; flex-direction: column; justify-content: space-between; height: 95px; width: 24px; font-family: var(--font-mono); font-size: 9px; color: var(--ink-faint); padding-top: 1px; user-select: none; }
 .matrix { display: flex; gap: 3px; }
 .matrix .col { display: flex; flex-direction: column; gap: 3px; }
 .cell {
-  width: 13px; height: 13px; border-radius: 3px; background: var(--panel-raised);
+  width: 11px; height: 11px; border-radius: 2.5px; background: var(--panel-raised);
   transition: transform .12s var(--ease-out), box-shadow .12s var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
-  .cell:hover { transform: scale(1.35); box-shadow: 0 0 0 1px var(--edge-bright), 0 0 10px rgba(46,229,157,.25); }
+  .cell:hover { transform: scale(1.4); box-shadow: 0 0 0 1px var(--edge-bright), 0 0 10px rgba(46,229,157,.35); z-index: 2; }
 }
 .matrix-legend { display: flex; align-items: center; gap: 6px; margin-top: 12px;
   font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); }
@@ -120,9 +127,19 @@ button.primary:hover { border-color: var(--emerald); }
 .matrix-legend .gap { width: 10px; }
 .matrix-legend .spacer { flex: 1; }
 
+.cadence-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.cad-card { background: var(--panel-raised); border: 1px solid var(--edge); border-radius: 9px; padding: 12px 14px;
+  transition: border-color .16s var(--ease-out); display: flex; flex-direction: column; justify-content: space-between; }
+@media (hover: hover) and (pointer: fine) { .cad-card:hover { border-color: var(--edge-bright); } }
+.cad-card .label { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
+.cad-card .value { font-family: var(--font-mono); font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.cad-card .value .unit { font-size: .55em; color: var(--ink-faint); font-weight: 400; }
+.cad-card .note { font-size: 10.5px; color: var(--ink-faint); margin-top: 4px; line-height: 1.4; }
+.cad-card .value.em { color: var(--emerald); } .cad-card .value.am { color: var(--amber); } .cad-card .value.vi { color: var(--violet); }
+
 /* ---------------- split rows ---------------- */
-.split { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; }
-.split2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.split { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; margin-bottom: 14px; }
+.split2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
 @media (max-width: 1000px) { .split, .split2 { grid-template-columns: 1fr; } }
 
 /* ---------------- stacked composition bar ---------------- */
@@ -298,17 +315,36 @@ footer kbd { background: var(--panel-raised); border: 1px solid var(--edge); bor
   <div class="chart-box" id="chart-box"></div>
 </section>
 
-<section class="panel reveal" style="animation-delay:90ms">
-  <div class="panel-head"><h2>Activity</h2><span class="hint" id="matrix-hint"></span></div>
-  <div class="matrix-wrap"><div class="matrix" id="matrix"></div></div>
-  <div class="matrix-legend">
-    <span>less</span>
-    <div class="cell" style="background:var(--panel-raised)"></div>
-    <div class="cell" id="lg1"></div><div class="cell" id="lg2"></div><div class="cell" id="lg3"></div><div class="cell" id="lg4"></div><div class="cell" id="lg5"></div>
-    <span>more</span>
-    <span class="gap"></span><span class="spacer"></span><span id="matrix-range"></span>
-  </div>
-</section>
+<div class="split-activity">
+  <section class="panel reveal" style="animation-delay:90ms">
+    <div class="panel-head"><h2>Activity rhythm</h2><span class="hint" id="matrix-hint"></span></div>
+    <div class="matrix-wrap">
+      <div class="matrix-container">
+        <div class="matrix-months" id="matrix-months"></div>
+        <div class="matrix-body">
+          <div class="matrix-weekdays">
+            <span>Mon</span>
+            <span>Wed</span>
+            <span>Fri</span>
+          </div>
+          <div class="matrix" id="matrix"></div>
+        </div>
+      </div>
+    </div>
+    <div class="matrix-legend">
+      <span>less</span>
+      <div class="cell" style="background:var(--panel-raised)"></div>
+      <div class="cell" id="lg1"></div><div class="cell" id="lg2"></div><div class="cell" id="lg3"></div><div class="cell" id="lg4"></div><div class="cell" id="lg5"></div>
+      <span>more</span>
+      <span class="gap"></span><span class="spacer"></span><span id="matrix-range"></span>
+    </div>
+  </section>
+
+  <section class="panel reveal" style="animation-delay:110ms">
+    <div class="panel-head"><h2>Cadence &amp; sessions</h2><span class="hint">activity &amp; runtime pulse</span></div>
+    <div class="cadence-grid" id="cadence-cards"></div>
+  </section>
+</div>
 
 <div class="split">
   <section class="panel reveal" style="animation-delay:130ms">
@@ -328,7 +364,7 @@ footer kbd { background: var(--panel-raised); border: 1px solid var(--edge); bor
     <div class="models" id="models"></div>
   </section>
   <section class="panel reveal" style="animation-delay:250ms">
-    <div class="panel-head"><h2>Signals</h2><span class="hint">derived from your history</span></div>
+    <div class="panel-head"><h2>Efficiency &amp; signals</h2><span class="hint">cache reuse &amp; concentration</span></div>
     <div class="cards" id="cards"></div>
   </section>
 </div>
@@ -592,6 +628,7 @@ function render() {
   $('kpi-days-note').textContent = a.active_day_streak + '-day streak';
 
   renderMatrix();
+  renderCadence(s, a);
   buildWindows();
   drawChart();
   renderComposition(s);
@@ -605,39 +642,112 @@ function render() {
   requestAnimationFrame(() => setTimeout(animateBars, 60));
 }
 
-/* ---------- activity matrix (52w × 7d, hand-rolled) ---------- */
+/* ---------- activity matrix (calendar heat map) ---------- */
 function renderMatrix() {
   const days = DATA.daily;
+  if (!days || !days.length) return;
+  const dayMap = new Map(days.map(d => [d.date, d]));
   const max = Math.max(...days.map(d => d.tokens), 1);
   const lvl = v => v === 0 ? 0 : 1 + Math.floor(Math.min(Math.sqrt(v / max), 0.999) * 5);
   const colors = ['var(--panel-raised)', 'rgba(46,229,157,.16)', 'rgba(46,229,157,.34)', 'rgba(46,229,157,.55)', 'rgba(46,229,157,.78)', 'var(--emerald)'];
   for (let i = 1; i <= 5; i++) $('lg'+i).style.background = colors[i];
 
-  /* pad to full weeks, Monday-first */
-  const first = new Date(days[0].date + 'T00:00:00');
-  const pad = (first.getDay() + 6) % 7;
-  const cells = new Array(pad).fill(null).concat(days);
+  const startDate = new Date(days[0].date + 'T00:00:00');
+  const endDate = new Date(days[days.length - 1].date + 'T00:00:00');
+
+  /* align start to Monday */
+  const padStart = (startDate.getDay() + 6) % 7;
+  const cur = new Date(startDate);
+  cur.setDate(cur.getDate() - padStart);
+
+  /* align end to Sunday */
+  const padEnd = (7 - ((endDate.getDay() + 6) % 7) - 1);
+  const endLimit = new Date(endDate);
+  endLimit.setDate(endLimit.getDate() + padEnd);
 
   const wrap = $('matrix');
+  const monthsWrap = $('matrix-months');
   wrap.innerHTML = '';
-  for (let w = 0; w * 7 < cells.length; w++) {
-    const col = document.createElement('div'); col.className = 'col';
+  monthsWrap.innerHTML = '';
+
+  const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  let lastMonth = -1;
+  let weekIdx = 0;
+
+  while (cur <= endLimit) {
+    const col = document.createElement('div');
+    col.className = 'col';
+
+    /* place month label if first week of month */
+    const midWeek = new Date(cur);
+    midWeek.setDate(midWeek.getDate() + 3);
+    const m = midWeek.getMonth();
+    if (m !== lastMonth) {
+      const ml = document.createElement('span');
+      ml.className = 'matrix-month-label';
+      ml.style.left = (weekIdx * 14) + 'px';
+      ml.textContent = monthNames[m];
+      monthsWrap.appendChild(ml);
+      lastMonth = m;
+    }
+
     for (let d = 0; d < 7; d++) {
-      const day = cells[w * 7 + d];
+      const iso = cur.toISOString().slice(0, 10);
+      const dayData = dayMap.get(iso);
       const c = document.createElement('div');
       c.className = 'cell';
-      if (day) {
-        c.style.background = colors[lvl(day.tokens)];
+      const cellDate = new Date(cur);
+      const dayName = cellDate.toLocaleDateString('en-US', { weekday: 'short' });
+
+      if (dayData && dayData.tokens > 0) {
+        c.style.background = colors[lvl(dayData.tokens)];
         c.addEventListener('mousemove', e => showTip(
-          `<b>${day.date}</b><br><span class="em">${fmtTok(day.tokens)}</span> tokens · ${fmtNum(day.messages)} msgs`, e.clientX, e.clientY));
-        c.addEventListener('mouseleave', hideTip);
-      } else c.style.visibility = 'hidden';
+          `<b>${iso}</b> (${dayName})<br><span class="em">${fmtTok(dayData.tokens)}</span> tokens · ${fmtNum(dayData.messages)} msgs`, e.clientX, e.clientY));
+      } else {
+        c.style.background = 'var(--panel-raised)';
+        c.addEventListener('mousemove', e => showTip(
+          `<b>${iso}</b> (${dayName})<br><span style="color:var(--ink-faint)">no recorded activity</span>`, e.clientX, e.clientY));
+      }
+      c.addEventListener('mouseleave', hideTip);
       col.appendChild(c);
+      cur.setDate(cur.getDate() + 1);
     }
     wrap.appendChild(col);
+    weekIdx++;
   }
+
   $('matrix-range').textContent = days[0].date + ' → ' + days[days.length-1].date;
-  $('matrix-hint').textContent = 'hover a day';
+  $('matrix-hint').textContent = `${days.length} active days · hover for details`;
+}
+
+/* ---------- cadence & session pulse ---------- */
+function renderCadence(s, a) {
+  const tm = a.time_metrics || {};
+  const hrs = tm.totalActiveTimeMs ? (tm.totalActiveTimeMs / 3.6e6) : 0;
+  const longestHrs = tm.longestContinuousMs ? (tm.longestContinuousMs / 3.6e6) : 0;
+
+  const cards = [
+    { label: 'Active streak', value: a.active_day_streak, unit: 'days', cls: 'em',
+      note: 'consecutive active days' },
+    { label: 'Peak day', value: fmtTok(a.peak_day ? a.peak_day.tokens : 0), cls: '',
+      note: (a.peak_day ? a.peak_day.date : '—') + ' · ' + fmtNum(a.peak_day ? a.peak_day.messages : 0) + ' msgs' },
+    { label: 'Agent runtime', value: hrs.toFixed(0), unit: 'hours', cls: 'vi',
+      note: fmtNum(tm.sessionCount ?? 0) + ' sessions recorded' },
+    { label: 'Concurrency', value: tm.maxConcurrentSessions ?? 0, unit: 'agents', cls: '',
+      note: 'peak parallel sessions' },
+    { label: 'Longest session', value: longestHrs.toFixed(1), unit: 'hours', cls: '',
+      note: 'continuous run duration' },
+    { label: 'Burn momentum', value: '×' + (a.burn_ratio ?? 0).toFixed(2), cls: a.burn_ratio >= 1 ? 'am' : '',
+      note: fmtTok(a.burn_tokens_per_day_7d) + '/d vs ' + fmtTok(a.burn_tokens_per_day_30d) + '/d baseline' },
+  ];
+
+  $('cadence-cards').innerHTML = cards.map(c =>
+    `<div class="cad-card">
+      <div class="label">${c.label}</div>
+      <div class="value ${c.cls || ''}">${c.value}${c.unit ? '<span class="unit"> ' + c.unit + '</span>' : ''}</div>
+      <div class="note">${c.note}</div>
+    </div>`
+  ).join('');
 }
 
 /* ---------- composition ---------- */
@@ -694,23 +804,17 @@ function renderModels() {
      </div>`).join('');
 }
 
-/* ---------- signals ---------- */
+/* ---------- efficiency & signals ---------- */
 function renderCards(s, a) {
-  const tm = a.time_metrics || {};
-  const hrs = tm.totalActiveTimeMs ? (tm.totalActiveTimeMs/3.6e6) : 0;
   const cards = [
-    { label: 'Cache hit rate', value: (100*a.cache_hit_rate).toFixed(1), unit: '%', cls: 'em', meter: a.cache_hit_rate,
-      note: 'prompt prefix reuse — the higher, the cheaper your reruns' },
-    { label: 'Burn pace · 7d vs 30d', value: '×' + (a.burn_ratio ?? 0).toFixed(2), cls: a.burn_ratio >= 1 ? 'am' : '',
-      note: fmtTok(a.burn_tokens_per_day_7d) + ' tokens/day recently vs ' + fmtTok(a.burn_tokens_per_day_30d) + ' baseline' },
-    { label: 'Concentration', value: (100*a.top3_models_share).toFixed(0), unit: '% top-3', cls: 'am', meter: a.top3_models_share,
-      note: a.top3_models.map(m => m.model.replace(/^umans-/,'')).join(' · ') },
-    { label: 'Peak day', value: fmtTok(a.peak_day ? a.peak_day.tokens : 0),
-      note: a.peak_day ? a.peak_day.date : '—' },
-    { label: 'Agent time', value: hrs.toFixed(0), unit: ' h',
-      note: fmtNum(tm.sessionCount ?? 0) + ' sessions · max ' + (tm.maxConcurrentSessions ?? 0) + ' concurrent' },
-    { label: 'Streak', value: a.active_day_streak, unit: ' days', cls: 'em',
-      note: 'consecutive days with recorded usage' },
+    { label: 'Cache hit rate', value: (100 * a.cache_hit_rate).toFixed(1), unit: '%', cls: 'em', meter: a.cache_hit_rate,
+      note: 'prompt prefix reuse — reduces cost & latency on repeated context' },
+    { label: 'Top-3 concentration', value: (100 * a.top3_models_share).toFixed(0), unit: '%', cls: 'am', meter: a.top3_models_share,
+      note: a.top3_models.map(m => m.model.replace(/^umans-/, '')).join(' · ') },
+    { label: 'Value absorbed', value: usd(a.absorbed_value_usd), cls: 'em',
+      note: 'covered by active subscription & gateway rules' },
+    { label: '30-day daily burn', value: fmtTok(a.burn_tokens_per_day_30d), unit: '/ day', cls: '',
+      note: 'baseline consumption rate over the past month' },
   ];
   $('cards').innerHTML = cards.map(c =>
     `<div class="card"><div class="label">${c.label}</div>
