@@ -161,8 +161,16 @@ def hermes_billing_modes(hermes_rows: list[dict]) -> dict[str, set[str]]:
 _GATEWAY_PREFIXES = ("umans-",)
 _VARIANT_SUFFIXES = (":free", ":extended", ":nitro", ":floor", ":beta")
 
+# Trailing channel markers: same model served on a preview channel.
+_CHANNEL_SUFFIXES = ("-preview",)
+# Trailing thinking-budget markers: same model, different reasoning level.
+# NOTE: "-max" is intentionally NOT here — several providers (qwen3.8-max,
+# qwen3.7-max) use "-max" as a product tier, not a reasoning level. Those
+# reasoning "-max" variants are handled explicitly in _ALIAS_MAP below.
+_REASONING_SUFFIXES = ("-high", "-medium", "-low")
+
 # Aliases for model-id variants the catalog does not carry verbatim.
-# Maps extractor spellings -> OpenRouter catalog slugs.
+# Maps extractor spellings -> canonical model names.
 _ALIAS_MAP = {
     "glm-5-2": "glm-5.2",
     "glm-5-2-1m": "glm-5.2",
@@ -176,14 +184,21 @@ _ALIAS_MAP = {
     "deepseek-v4-flash-0731": "deepseek-v4-flash",
     "deepseek-v4-flash-latest": "deepseek-v4-flash",
     "kimi-k3-max": "kimi-k3",
+    # --- same model, reasoning-level / channel / free-form spellings ---
+    "deepseek-v4-flash-max": "deepseek-v4-flash",
+    "gpt-5.1-codex-max": "gpt-5.1-codex",
+    "grok-4-5": "grok-4.5",
+    "openai gpt-5-codex (auto)": "gpt-5-codex",
+    "deepseek-v4-pro-0813-lab": "deepseek-v4-pro",
 }
 
 
 def normalize_model(name: str) -> str:
     """cmc/deepseek/deepseek-v4-flash -> deepseek-v4-flash.
 
-    Strips router/gateway path prefixes, marketplace variant suffixes, and
-    gateway brand prefixes so the same logical model aggregates into one row.
+    Strips router/gateway path prefixes, marketplace variant suffixes, gateway
+    brand prefixes, and same-model channel/thinking-budget suffixes (preview,
+    -high/-medium/-low) so the same logical model aggregates into one row.
     """
     n = (name or "").strip()
     if "/" in n:
@@ -194,6 +209,15 @@ def normalize_model(name: str) -> str:
     for pre in _GATEWAY_PREFIXES:
         if n.startswith(pre):
             n = n[len(pre):]
+    # Same model on a preview channel / at a different reasoning level.
+    # Loop to handle stacked suffixes.
+    changed = True
+    while changed:
+        changed = False
+        for suf in _CHANNEL_SUFFIXES + _REASONING_SUFFIXES:
+            if n.endswith(suf):
+                n = n[: -len(suf)]
+                changed = True
     n = n or (name or "unknown")
     return _ALIAS_MAP.get(n, n)
 
@@ -457,6 +481,13 @@ def aggregate() -> dict:
         "analytics": {
             "absorbed_value_usd": round(
                 sum(r["cost_corrected"] for r in entries if r.get("billing")), 2
+            ),
+            "absorbed_ratio": round(
+                sum(r["cost_corrected"] for r in entries if r.get("billing"))
+                / cost_totals["corrected"]
+                if cost_totals["corrected"] > 0
+                else 0.0,
+                4,
             ),
             "cache_hit_rate": round(cache_hit_rate, 4),
             "concentration_hhi": round(hhi, 4),

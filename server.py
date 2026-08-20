@@ -32,12 +32,24 @@ def index() -> HTMLResponse:
     return HTMLResponse((ROOT / "web" / "index.html").read_text(encoding="utf-8"))
 
 
+@app.get("/app.js")
+def app_js() -> FileResponse:
+    return FileResponse(ROOT / "web" / "app.js", media_type="text/javascript")
+
+
 @app.get("/api/data")
 def api_data():
     path = DATA / "normalized.json"
     if not path.exists():
         return JSONResponse({"error": "no data yet — run refresh"}, status_code=404)
-    return json.loads(path.read_text(encoding="utf-8"))
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    ag = DATA / "activity-graph.json"
+    if ag.exists():
+        try:
+            payload["activityGraph"] = json.loads(ag.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            pass
+    return payload
 
 
 @app.get("/api/config")
